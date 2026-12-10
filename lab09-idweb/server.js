@@ -3,7 +3,7 @@ const path = require('path');
 const express = require('express');
 const session = require('express-session');
 const { iniciarBD } = require('./db');
-const auth = require('./middleware/auth');
+const { rutasAuth, rutasServicios, soloConSesion } = require('./rutas');
 
 if (!process.env.SESSION_SECRET) {
   console.error('Falta la variable SESSION_SECRET');
@@ -24,12 +24,14 @@ app.use(session({
   cookie: { httpOnly: true, secure: produccion, sameSite: 'lax', maxAge: 1000 * 60 * 60 }
 }));
 
-// Frontend
-app.use(express.static(path.join(__dirname, 'public')));
+// Frontend: solo se entregan estos archivos (server.js y .env quedan privados)
+const paginas = ['index.html', 'panel.html', 'api.js', 'login.js', 'panel.js'];
+paginas.forEach((f) => app.get('/' + f, (req, res) => res.sendFile(path.join(__dirname, f))));
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 // API
-app.use('/api', require('./routes/auth'));
-app.use('/api/servicios', auth, require('./routes/servicios'));
+app.use('/api', rutasAuth);
+app.use('/api/servicios', soloConSesion, rutasServicios);
 app.use('/api', (req, res) => res.status(404).json({ ok: false, mensaje: 'Ruta no encontrada' }));
 
 // Errores
